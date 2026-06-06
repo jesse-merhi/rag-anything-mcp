@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "rag-anything": {
+      "command": "/path/to/rag-anything-mcp/.venv/bin/python",
+      "args": ["/path/to/rag-anything-mcp/main.py", "run"],
+      "env": {
+        "OPENAI_API_KEY": "your-openai-api-key"
+      }
+    }
+  }
+}

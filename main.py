@@ -230,7 +230,7 @@ async def process_single_document(file_path: str | None = None, parse_method: Mi
     If `file_path` is not provided, it returns an error message.
     If the file does not exist, it returns an error message.
     The `parse_method` can be specified to control how the document is processed.
-    Supported parse methods include "auto", "pdfminer", "pypdf", "docx", "pptx", etc.
+    Supported parse methods are "auto", "ocr", and "txt".
     """
     if not file_path:
         return "Error: please pass file_path."
@@ -268,7 +268,7 @@ async def query_workspace(query: str, mode: QueryMode = "hybrid"):
     You need to have indexed documents first using `process_directory` or `process_single_document` for this 
     query to return meaningful results.
 
-    The `mode` can be "hybrid", "retrieval", or "generation" to control how the query is processed.
+    The `mode` can be "local", "global", "hybrid", "naive", "mix", or "bypass".
     """
     rag = await _get_rag()
     logging.info(f"Executing query: `{query}`")
@@ -283,7 +283,7 @@ async def query_with_multimodal(query: str, multimodal_content: List[dict], mode
     documents in the shared workspace. You need to have indexed documents first using `process_directory` or 
     `process_single_document` for this query to return meaningful results.
 
-    The `mode` can be "hybrid", "retrieval", or "generation" to control how the query is processed.
+    The `mode` can be "local", "global", "hybrid", "naive", "mix", or "bypass".
     """
     rag = await _get_rag()
     logging.info(f"Executing multimodal query: `{query}`")
@@ -391,4 +391,4 @@ def cli_clear_all_data(
     typer.echo(_run(clear_all_data(confirm=really)))
 
 if __name__ == "__main__":
-    app() 
+    app()
