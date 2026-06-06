@@ -1,75 +1,167 @@
 # RAG Anything MCP Server
 
-An MCP (Model Context Protocol) server that provides comprehensive RAG (Retrieval-Augmented Generation) capabilities for processing and querying directories of documents using the `raganything` library with full multimodal support.
+An MCP (Model Context Protocol) server and small CLI wrapper for indexing
+documents into one shared RAGAnything workspace, then querying that workspace
+with text or additional multimodal context.
+
+This project uses `raganything` and LightRAG under the hood. The current server
+surface is a shared workspace, not one RAG instance per processed directory.
 
 ## Features
 
-- **End-to-End Document Processing**: Complete document parsing with multimodal content extraction
-- **Multimodal RAG**: Support for images, tables, equations, and text processing
-- **Batch Processing**: Process entire directories with multiple file types
-- **Advanced Querying**: Both pure text and multimodal-enhanced queries
-- **Multiple Query Modes**: hybrid, local, global, naive, mix, and bypass modes
-- **Vision Processing**: Advanced image analysis using GPT-4V
-- **Persistent Storage**: RAG instances maintained per directory for efficient querying
+- Shared local workspace for all indexed documents.
+- Directory ingestion for PDF, Word, PowerPoint, text, Markdown, legacy `.ppt`,
+  and `.rtf` files.
+- Single-document ingestion.
+- Text queries and multimodal-context queries.
+- Workspace status inspection.
+- Document-ingestion check by file name.
+- Explicit destructive cleanup command guarded by confirmation.
 
-## Available Tools
+## Requirements
+
+- Python 3.12 or newer.
+- `uv` for dependency installation.
+- `OPENAI_API_KEY` in the environment.
+- NVIDIA/CUDA environment for document parsing. The current implementation calls
+  MinerU with `device="cuda:0"` and the project pins PyTorch packages from the
+  `pytorch-cu128` index.
+
+## Important Caveats
+
+- `RAG_ANYTHING_WORKING_DIR` defaults to
+  `~/.rag_anything/shared_workspace`.
+- `RAG_ANYTHING_OUTPUT_DIR` defaults to `~/.rag_anything/output`.
+- `OPENAI_API_KEY` is read from the environment at process startup.
+- `RAG_ANYTHING_LLM_MODEL` defaults to `gpt-4o-mini`.
+- `RAG_ANYTHING_IMAGE_MODEL` defaults to `gpt-4.1`.
+- `RAG_ANYTHING_EMBEDDING_MODEL` defaults to `text-embedding-3-large`.
+- Image, table, and equation processing are currently enabled in code when the
+  shared RAG instance is created.
+- MinerU parsing currently uses `lang="en"` and `device="cuda:0"`.
+- Duplicate-ingestion detection compares processed documents by base file name,
+  so two different paths ending in the same name, such as `paper.pdf`, can
+  collide.
+
+## Setup
+
+```bash
+uv sync
+export OPENAI_API_KEY="your-openai-api-key"
+```
+
+PowerShell:
+
+```powershell
+uv sync
+$env:OPENAI_API_KEY = "your-openai-api-key"
+```
+
+## Run the MCP Server
+
+The Typer app uses `no_args_is_help=True`, so `python main.py` prints help. Use
+the `run` subcommand to start the MCP server:
+
+```bash
+python main.py run
+```
+
+See `mcp_config.example.json` for a placeholder MCP client configuration.
+
+## CLI Usage
+
+The same operations are exposed under `python main.py cli`.
+
+```bash
+python main.py cli process-directory /path/to/documents
+python main.py cli process-single-document /path/to/file.pdf --parse-method auto
+python main.py cli check-doc /path/to/file.pdf
+python main.py cli query "What are the main findings?" --mode hybrid
+python main.py cli workspace-info
+python main.py cli clear-all-data --yes
+```
+
+For multimodal queries, pass JSON directly or load it from a file with `@`:
+
+```bash
+python main.py cli query-mm "Compare this table with the indexed documents" \
+  --content '[{"type":"table","table_data":"Method,Accuracy\nRAGAnything,95.2%","table_caption":"Example results"}]'
+
+python main.py cli query-mm "Explain this equation in context" \
+  --content @multimodal_content.json
+```
+
+## MCP Tools
 
 ### `process_directory`
-Process all files in a directory for comprehensive RAG indexing with multimodal support.
 
-**Required Parameters:**
-- `directory_path`: Path to the directory containing files to process
-- `api_key`: OpenAI API key for LLM and embedding functions
+Indexes matching files from a directory into the shared workspace.
 
-**Optional Parameters:**
-- `working_dir`: Custom working directory for RAG storage
-- `base_url`: OpenAI API base URL (for custom endpoints)
-- `file_extensions`: List of file extensions to process (default: ['.pdf', '.docx', '.pptx', '.txt', '.md'])
-- `recursive`: Process subdirectories (default: True)
-- `enable_image_processing`: Enable image analysis (default: True)
-- `enable_table_processing`: Enable table extraction (default: True)
-- `enable_equation_processing`: Enable equation processing (default: True)
-- `max_workers`: Concurrent processing workers (default: 4)
+Parameters:
+
+- `directory_path`: directory to scan.
+- `file_extensions`: optional list of extensions. Defaults to
+  `.pdf`, `.docx`, `.pptx`, `.txt`, `.md`, `.ppt`, and `.rtf`.
+- `recursive`: whether to recurse into subdirectories. Defaults to `true`.
+- `max_workers`: worker count passed to `process_folder_complete`. Defaults to
+  `4`.
+
+Notes:
+
+- The OpenAI API key is not a tool parameter. It comes from `OPENAI_API_KEY`.
+- Working and output directories are not tool parameters. They come from
+  `RAG_ANYTHING_WORKING_DIR` and `RAG_ANYTHING_OUTPUT_DIR`.
 
 ### `process_single_document`
-Process a single document with full multimodal analysis.
 
-**Required Parameters:**
-- `file_path`: Path to the document to process
-- `api_key`: OpenAI API key
+Indexes one document into the shared workspace.
 
-**Optional Parameters:**
-- `working_dir`: Custom working directory for RAG storage
-- `base_url`: OpenAI API base URL
-- `output_dir`: Output directory for parsed content
-- `parse_method`: Document parsing method (default: "auto")
-- `enable_image_processing`: Enable image analysis (default: True)
-- `enable_table_processing`: Enable table extraction (default: True)
-- `enable_equation_processing`: Enable equation processing (default: True)
+Parameters:
 
-### `query_directory`
-Pure text query against processed documents using LightRAG.
+- `file_path`: file to process.
+- `parse_method`: MinerU parse method. Valid values are `auto`, `ocr`, and
+  `txt`. Defaults to `auto`.
 
-**Parameters:**
-- `directory_path`: Path to the processed directory
-- `query`: The question to ask about the documents
-- `mode`: Query mode - "hybrid", "local", "global", "naive", "mix", or "bypass" (default: "hybrid")
+### `check_doc_ingested`
 
-### `query_with_multimodal_content`
-Enhanced query with additional multimodal content (tables, equations, etc.).
+Checks whether a file appears to have been processed already.
 
-**Parameters:**
-- `directory_path`: Path to the processed directory
-- `query`: The question to ask
-- `multimodal_content`: List of multimodal content dictionaries
-- `mode`: Query mode (default: "hybrid")
+Parameters:
 
-**Example multimodal_content:**
+- `file_path`: file to check.
+
+The check currently compares the target file name against processed document
+file names in LightRAG status storage.
+
+### `query_workspace`
+
+Runs a text query against the shared workspace.
+
+Parameters:
+
+- `query`: question to ask.
+- `mode`: one of `local`, `global`, `hybrid`, `naive`, `mix`, or `bypass`.
+  Defaults to `hybrid`.
+
+### `query_with_multimodal`
+
+Runs a query with additional multimodal context, such as table or equation
+payloads, against the shared workspace.
+
+Parameters:
+
+- `query`: question to ask.
+- `multimodal_content`: list of multimodal content dictionaries.
+- `mode`: one of `local`, `global`, `hybrid`, `naive`, `mix`, or `bypass`.
+  Defaults to `hybrid`.
+
+Example `multimodal_content`:
+
 ```json
 [
   {
     "type": "table",
-    "table_data": "Method,Accuracy\\nRAGAnything,95.2%\\nBaseline,87.3%",
+    "table_data": "Method,Accuracy\nRAGAnything,95.2%\nBaseline,87.3%",
     "table_caption": "Performance comparison"
   },
   {
@@ -80,127 +172,53 @@ Enhanced query with additional multimodal content (tables, equations, etc.).
 ]
 ```
 
-### `list_processed_directories`
-List all directories that have been processed and are available for querying.
+### `get_workspace_info`
 
-### `get_rag_info`
-Get detailed information about the RAG configuration and status for a directory.
+Returns configuration information for the shared RAGAnything workspace.
 
-## Usage Examples
+### `clear_all_data`
 
-### 1. Basic Directory Processing
-```
-process_directory(
-  directory_path="/path/to/documents",
-  api_key="your-openai-api-key"
-)
-```
+Deletes all files under `SHARED_WORKDIR` and `OUTPUT_DIR`, then recreates the
+empty directories.
 
-### 2. Advanced Directory Processing
-```
-process_directory(
-  directory_path="/path/to/research_papers",
-  api_key="your-openai-api-key",
-  file_extensions=[".pdf", ".docx"],
-  enable_image_processing=true,
-  enable_table_processing=true,
-  max_workers=6
-)
-```
+Parameters:
 
-### 3. Pure Text Query
-```
-query_directory(
-  directory_path="/path/to/documents",
-  query="What are the main findings in these research papers?",
-  mode="hybrid"
-)
-```
+- `confirm`: must be `true`.
 
-### 4. Multimodal Query with Table Data
-```
-query_with_multimodal_content(
-  directory_path="/path/to/documents",
-  query="Compare these results with the document findings",
-  multimodal_content=[{
-    "type": "table",
-    "table_data": "Method,Accuracy,Speed\\nRAGAnything,95.2%,120ms\\nBaseline,87.3%,180ms",
-    "table_caption": "Performance comparison"
-  }],
-  mode="hybrid"
-)
-```
+CLI equivalent:
 
-### 5. Single Document Processing
-```
-process_single_document(
-  file_path="/path/to/important_paper.pdf",
-  api_key="your-openai-api-key",
-  enable_image_processing=true
-)
-```
-
-## Setup Requirements
-
-### 1. Environment Variables
 ```bash
-export OPENAI_API_KEY="your-openai-api-key-here"
+python main.py cli clear-all-data --yes
 ```
 
-### 2. Install Dependencies
-```bash
-uv sync
-```
+## Query Modes
 
-### 3. Run the MCP Server
-```bash
-python main.py
-```
+- `hybrid`: combined local and global retrieval.
+- `local`: local context and entity relationships.
+- `global`: broader document-level search.
+- `naive`: simple keyword-style retrieval.
+- `mix`: mixed retrieval strategy.
+- `bypass`: bypass mode supported by LightRAG.
 
-## Query Modes Explained
+## Supported File Extensions
 
-- **hybrid**: Combines local and global search (recommended for most use cases)
-- **local**: Focuses on local context and entity relationships
-- **global**: Provides broader, document-level insights and summaries
-- **naive**: Simple keyword-based search without graph reasoning
-- **mix**: Combines multiple approaches for comprehensive results
-- **bypass**: Direct access without RAG processing
+The default directory ingestion extensions are:
 
-## Multimodal Content Types
+- `.pdf`
+- `.docx`
+- `.pptx`
+- `.txt`
+- `.md`
+- `.ppt`
+- `.rtf`
 
-The server supports processing and querying with:
+Additional formats may work through `raganything` when passed explicitly.
 
-- **Images**: Automatic caption generation and visual analysis
-- **Tables**: Structure extraction and content analysis
-- **Equations**: LaTeX parsing and mathematical reasoning
-- **Charts/Graphs**: Visual data interpretation
-- **Mixed Content**: Combined analysis of multiple content types
+## Manual Demo
 
-## API Configuration
+`examples/manual_demo.py` is a standalone demonstration script. It is not wired
+to pytest and assumes a local sample file at `files/paper.pdf`.
 
-The server uses OpenAI's APIs by default:
-- **LLM**: GPT-4o-mini for text processing
-- **Vision**: GPT-4o for image analysis
-- **Embeddings**: text-embedding-3-large (3072 dimensions)
+## License
 
-You can customize the `base_url` parameter to use:
-- Azure OpenAI
-- OpenAI-compatible APIs
-- Custom model endpoints
-
-## File Support
-
-Supported file formats include:
-- PDF documents
-- Microsoft Word (.docx)
-- PowerPoint presentations (.pptx)
-- Text files (.txt)
-- Markdown files (.md)
-- And more via the raganything library
-
-## Performance Notes
-
-- **Concurrent Processing**: Use `max_workers` to control parallel document processing
-- **Memory Usage**: Large documents with many images may require significant memory
-- **API Costs**: Vision processing (GPT-4o) is more expensive than text processing
-- **Storage**: Processed data is stored locally for efficient re-querying
+This project is licensed under the terms in `LICENSE`.

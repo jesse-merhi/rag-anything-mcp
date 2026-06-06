@@ -1,7 +1,7 @@
 [project]
 name = "rag-anything-mcp"
 version = "0.1.0"
-description = "MCP server for RAG (Retrieval-Augmented Generation) operations on directories using raganything library"
+description = "MCP server for indexing documents into a shared RAGAnything workspace"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -16,6 +16,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["ruff", "pytest"]
+
+[project.urls]
+Repository = "https://github.com/jesse-merhi/rag-anything-mcp"
+Issues = "https://github.com/jesse-merhi/rag-anything-mcp/issues"
 
 
 [tool.uv.sources]

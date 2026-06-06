@@ -9,3 +9,8 @@ wheels/
 # Virtual environments
 .venv
 .env
+
+# Local RAGAnything / LightRAG runtime state
+kv_store_doc_status.json
+rag_storage/
+output/

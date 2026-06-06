@@ -8,7 +8,7 @@ from lightrag.kg.shared_storage import initialize_pipeline_status
 from lightrag.utils import EmbeddingFunc
 from lightrag.base import DocStatus            # ← enum with “processed”, “failed”…
 
-# ── parameters you’ll tweak ----------------------------------------------------
+# Parameters to tweak for local manual testing.
 API_KEY   = os.getenv("OPENAI_API_KEY", "")
 WORK_DIR  = "./rag_storage"
 PDF_PATH  = "files/paper.pdf"
@@ -17,7 +17,7 @@ DEVICE    = "cuda:0"
 # -----------------------------------------------------------------------------
 
 
-# ---------- tiny timing helpers ----------------------------------------------
+# Tiny timing helpers.
 t0_glob = time.perf_counter()
 def elapsed() -> str:
     return f"{(time.perf_counter()-t0_glob)*1000:,.0f} ms"
@@ -99,7 +99,7 @@ async def main():
 
     await ensure_document(ra, PDF_PATH)
 
-    # ----- sample queries -----------------------------------------------------
+    # Sample queries.
     tq = time.perf_counter()
     resp = await ra.aquery(
         "What are the main findings shown in the figures and tables?",
